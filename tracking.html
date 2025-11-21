@@ -3,63 +3,164 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SITTA Praktik - Tracking Pengiriman</title>
+    <title>Tracking Delivery Order</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
 </head>
 <body>
-    <header>
-        <div class="header-content">
-            <img src="assets/utlogo.png" alt="Logo Universitas Terbuka" class="logo">
-            <div class="header-text">
-                <h1>SITTA Praktik</h1>
-                <p>Sistem Informasi Tracking dan Transaksi Bahan Ajar</p>
+    <div id="app">
+        <header>
+            <div class="header-content">
+                <img src="assets/utlogo.png" alt="Logo Universitas Terbuka" class="logo">
+                <div class="header-text">
+                    <h1>SITTA UT</h1>
+                    <p>Sistem Informasi Transaksi dan Tracking Bahan Ajar</p>
+                </div>
             </div>
-        </div>
-    </header>
+        </header>
 
-    <nav>
-        <ul>
-            <li><a href="index.html">Logout</a></li>
-            <li><a href="dashboard.html">Dashboard</a></li>
-            <li><a href="stok.html">Informasi Bahan Ajar</a></li>
-            <li><a href="tracking.html">Tracking Pengiriman</a></li>
-            <li><a href="#" onclick="showLaporan('progress')">Laporan</a></li>
-            <li><a href="#" onclick="showHistori()">Histori Transaksi</a></li>
-        </ul>
-    </nav>
+        <nav>
+            <ul>
+                <li><a href="index.html">Logout</a></li>
+                <li><a href="dashboard.html">Dashboard</a></li>
+                <li><a href="stok.html">Stok Bahan Ajar</a></li>
+                <li><a href="tracking.html">Tracking DO</a></li>
+            </ul>
+        </nav>
 
-    <main>
-        <div class="container">
-            <div class="card">
-                <h2>Tracking Pengiriman</h2>
-                <p>Masukkan nomor delivery order untuk mengecek status pengiriman</p>
-            
-                <form id="trackingForm" class="search-form">
-                    <div class="form-group">
-                        <label for="noDO">Nomor Delivery Order:</label>
-                        <input type="text" id="noDO" name="noDO" placeholder="Masukkan nomor DO" required>
+        <main>
+            <div class="container">
+                <div class="card">
+                    <h2>Tracking Delivery Order</h2>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <form @submit.prevent="cariTracking" class="search-form">
+                            <div class="form-group">
+                                <label>Nomor DO:</label>
+                                <input type="text" v-model="noDOPencarian" placeholder="Masukkan nomor DO" required>
+                            </div>
+                            <button type="submit" class="btn">Cari</button>
+                        </form>
                     </div>
-                    <button type="submit" class="btn">Cari</button>
-                </form>
-            </div>
 
-            <div id="trackingResult" class="result-card" style="display: none;">
-                <h3>Hasil Pencarian</h3>
-                <div id="trackingData"></div>
-            </div>
+                    <div v-show="hasilTracking" class="result-card">
+                        <h3>Hasil Pencarian</h3>
+                        <div class="tracking-section">
+                            <h4 class="tracking-section-title">Informasi Mahasiswa</h4>
+                            <div class="tracking-info-item">
+                                <strong class="tracking-label">Nama:</strong>
+                                <span class="tracking-value">{{ trackingData.nama }}</span>
+                            </div>
+                            <div class="tracking-info-item">
+                                <strong class="tracking-label">NIM:</strong>
+                                <span class="tracking-value">{{ trackingData.nim }}</span>
+                            </div>
+                            <div class="tracking-info-item">
+                                <strong class="tracking-label">No. DO:</strong>
+                                <span class="tracking-value">{{ trackingData.noDO }}</span>
+                            </div>
+                        </div>
+                        <div class="tracking-section">
+                            <h4 class="tracking-section-title">Status Pengiriman</h4>
+                            <div class="tracking-info-item">
+                                <strong class="tracking-label">Status:</strong>
+                                <span class="status-badge" :class="getStatusClass(trackingData.status)">{{ trackingData.status }}</span>
+                            </div>
+                        </div>
+                        <div class="tracking-section">
+                            <h4 class="tracking-section-title">Detail Ekspedisi</h4>
+                            <div class="tracking-info-item">
+                                <strong class="tracking-label">Ekspedisi:</strong>
+                                <span class="tracking-value">{{ trackingData.ekspedisi }}</span>
+                            </div>
+                            <div class="tracking-info-item">
+                                <strong class="tracking-label">Tanggal Kirim:</strong>
+                                <span class="tracking-value">{{ trackingData.tanggalKirim }}</span>
+                            </div>
+                            <div class="tracking-info-item">
+                                <strong class="tracking-label">Total Harga:</strong>
+                                <span class="tracking-value">Rp {{ trackingData.total ? formatHarga(trackingData.total) : '0' }}</span>
+                            </div>
+                        </div>
+                        <div v-if="trackingData.perjalanan && trackingData.perjalanan.length > 0" class="tracking-section">
+                            <h4 class="tracking-section-title">Riwayat Perjalanan</h4>
+                            <div v-for="(perjalanan, index) in trackingData.perjalanan" :key="index" class="tracking-info-item">
+                                <strong>{{ perjalanan.waktu }}</strong><br>
+                                <span>{{ perjalanan.keterangan }}</span>
+                            </div>
+                        </div>
+                    </div>
 
-            <div id="noResult" class="result-card" style="display: none;">
-                <h3>Data Tidak Ditemukan</h3>
-                <p>Nomor delivery order yang Anda cari tidak ditemukan. Silakan periksa kembali nomor yang dimasukkan.</p>
-            </div>
-        </div>
-    </main>
+                    <div v-show="tidakDitemukan" class="result-card">
+                        <h3>Data Tidak Ditemukan</h3>
+                        <p>Nomor delivery order yang Anda cari tidak ditemukan.</p>
+                    </div>
+                </div>
 
-    <footer>
-        <p>Created by Anita Natalia 049966522</p>
-    </footer>
+                <div class="card">
+                    <h2>Tambah Delivery Order Baru</h2>
+                    <form @submit.prevent="tambahDO">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Nomor DO:</label>
+                                <input type="text" :value="nomorDOBaru" disabled>
+                            </div>
+                            <div class="form-group">
+                                <label>NIM:</label>
+                                <input type="text" v-model="formDO.nim" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Nama:</label>
+                                <input type="text" v-model="formDO.nama" required>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Ekspedisi:</label>
+                                <select v-model="formDO.ekspedisi" required>
+                                    <option value="">Pilih Ekspedisi</option>
+                                    <option value="JNE Regular">JNE Regular</option>
+                                    <option value="JNE Express">JNE Express</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Paket Bahan Ajar:</label>
+                                <select v-model="formDO.paket" @change="updatePaketDetail" required>
+                                    <option value="">Pilih Paket</option>
+                                    <option v-for="p in paket" :key="p.kode" :value="p.kode">{{ p.kode }} - {{ p.nama }}</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Tanggal Kirim:</label>
+                                <input type="date" v-model="formDO.tanggalKirim" required>
+                            </div>
+                        </div>
+                        <div v-if="paketDetail && paketDetail.isi" class="form-group" style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+                            <strong>Detail Paket:</strong>
+                            <div v-for="(item, index) in paketDetail.isi" :key="index" style="margin-top: 5px;">
+                                - {{ item.kode }}: {{ item.nama }}
+                            </div>
+                            <div style="margin-top: 10px;">
+                                <strong>Total Harga: Rp {{ formatHarga(paketDetail.harga) }}</strong>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Total Harga:</label>
+                            <input type="text" :value="'Rp ' + formatHarga(totalHarga)" disabled>
+                        </div>
+                        <button type="submit" class="btn">Simpan DO</button>
+                        <button type="button" @click="resetFormDO" class="btn btn-secondary">Reset</button>
+                    </form>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Created by Anita Natalia 049966522</p>
+        </footer>
+    </div>
 
     <script src="js/data.js"></script>
-    <script src="js/script.js"></script>
+    <script src="js/tracking-app.js"></script>
 </body>
 </html>
